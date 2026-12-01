@@ -21,10 +21,12 @@ jobs:
           ref: 2.2.0
           path: pico-sdk
           submodules: recursive
-      - run: cmake -S . -B build-rp2350 -DTUNAS_FIRMWARE=ON -DPICO_NO_PICOTOOL=1
+      - run: cmake -S . -B build-rp2350 -DTUNAS_FIRMWARE=ON -DPICO_NO_PICOTOOL=OFF
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
       - run: cmake --build build-rp2350 --parallel 2
+      - name: Verify flash artifacts exist
+        run: test -s build-rp2350/tunas.uf2 && test -s build-rp2350/tunas.elf
       - uses: actions/upload-artifact@v4
         with:
           name: tunas-unverified-rp2350b

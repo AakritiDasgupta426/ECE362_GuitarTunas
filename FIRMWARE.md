@@ -33,10 +33,13 @@ Firmware prerequisites: Arm GNU toolchain, CMake, Pico SDK 2.2.0 with submodules
 
 ```sh
 export PICO_SDK_PATH=/absolute/path/to/pico-sdk
-cmake -S . -B build-rp2350 -DTUNAS_FIRMWARE=ON -DPICO_NO_PICOTOOL=1
+cmake -S . -B build-rp2350 -DTUNAS_FIRMWARE=ON -DPICO_NO_PICOTOOL=OFF
 cmake --build build-rp2350
 ```
 
+The SDK fetches/builds picotool when needed, requiring network access and a host
+C/C++ compiler. Picotool is enabled to generate UF2 output; CI explicitly checks
+that both tunas.uf2 and tunas.elf exist and are nonempty before uploading.
 Do not flash before the board header's flash/crystal/boot assumptions are checked.
 After verification, use the board's documented BOOTSEL/USB or SWD procedure for
 tunas.uf2/tunas.elf. Reset-button wiring and boot access remain team TODOs.
@@ -50,9 +53,11 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
 - Sensor capture is gated by SENSOR_VERIFIED=0. Confirm conditioning before
   enabling it. Hardware-paced 8 kHz ADC FIFO/DMA collects 2048 samples, with a
   500 ms capture timeout. Battery reads happen only after capture stops.
-- Normalized autocorrelation subtracts DC and interpolates the first strong
-  period peak in 65-400 Hz. Silence, ADC rail clipping and low confidence are
-  rejected. Stronger second harmonics are in synthetic tests; real recordings,
+- Normalized autocorrelation subtracts DC and compares interpolated period
+  peaks in 65-400 Hz. It selects the earliest strong peak within 0.005 of the
+  best peak height, rejecting early harmonic peaks while preferring the shortest
+  matching period for pure tones. Silence, ADC rail clipping and low confidence
+  are rejected. Ten-times-stronger second harmonics are in synthetic tests; real recordings,
   octave ambiguity, transients and timing accuracy still need validation.
 - Pure controller uses +/-5 cents, a 200-cent error gate and at most 20 decisions
   per session. Invalid armed readings/abort latch a fault. These provisional

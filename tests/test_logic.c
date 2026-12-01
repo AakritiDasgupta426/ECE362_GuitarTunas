@@ -5,11 +5,14 @@
 #include <string.h>
 #define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "line %d: %s\n", __LINE__, #condition); exit(1); } } while (0)
 static uint16_t samples[2048];
-static void tone(float hz, float harmonic) {
+static void tone_amplitudes(float hz, float fundamental, float harmonic) {
     for (unsigned index = 0; index < 2048; ++index) {
         float angle = 6.283185307f * hz * index / 8000;
-        samples[index] = (uint16_t)(2048 + 400 * sinf(angle) + harmonic * sinf(2 * angle));
+        samples[index] = (uint16_t)(2048 + fundamental * sinf(angle) + harmonic * sinf(2 * angle));
     }
+}
+static void tone(float hz, float harmonic) {
+    tone_amplitudes(hz, 400, harmonic);
 }
 int main(void) {
     CHECK(fabsf(note_hz(69) - 440) < 0.001f);
@@ -21,7 +24,17 @@ int main(void) {
         tone(frequency, 500);
         Pitch pitch = estimate_pitch(samples, 2048, 8000);
         CHECK(pitch.valid && fabsf(cents_error(pitch.hz, frequency)) < 5);
+        tone_amplitudes(frequency, 100, 1000);
+        pitch = estimate_pitch(samples, 2048, 8000);
+        CHECK(pitch.valid && fabsf(cents_error(pitch.hz, frequency)) < 5);
     }
+    // Regression: 110 Hz must survive a ten-times-stronger 220 Hz harmonic.
+    tone_amplitudes(110, 100, 1000);
+    Pitch harmonic_pitch = estimate_pitch(samples, 2048, 8000);
+    CHECK(harmonic_pitch.valid && fabsf(cents_error(harmonic_pitch.hz, 110)) < 5);
+    tone(220, 0);
+    Pitch pure_pitch = estimate_pitch(samples, 2048, 8000);
+    CHECK(pure_pitch.valid && fabsf(cents_error(pure_pitch.hz, 220)) < 5);
     for (unsigned index = 0; index < 2048; ++index) samples[index] = 2048;
     CHECK(!estimate_pitch(samples, 2048, 8000).valid);
     tone(110, 0); samples[100] = 4095;
