@@ -6,6 +6,7 @@
 #include "hardware/dma.h"
 #include "hardware/pwm.h"
 #include <stdio.h>
+#include <math.h>
 static uint16_t samples[SAMPLE_COUNT];
 static bool capture(void) {
     adc_run(false); adc_fifo_drain(); adc_select_input(PIEZO_CHANNEL);
@@ -37,20 +38,42 @@ int main(void) {
     unsigned selected = 0;
     const uint8_t standard[] = {40, 45, 50, 55, 59, 64};
     Controller controller = {0};
+    unsigned frame = 0;
     while (true) {
-        int input = getchar_timeout_us(0);
-        if (input >= '1' && input <= '6') selected = (unsigned)('6' - input);
-        if (input == '!') controller.fault = true;
+        bool dump_samples = false;
+        int input;
+        while ((input = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+            if (input >= '1' && input <= '6') selected = (unsigned)('6' - input);
+            if (input == '!') controller.fault = true;
+            if (input == 'r') dump_samples = true;
+        }
+        unsigned timestamp = to_ms_since_boot(get_absolute_time());
+        ++frame;
         Pitch pitch = {0};
-        if (SENSOR_VERIFIED && capture()) pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
+        bool captured = SENSOR_VERIFIED && capture();
+        if (captured) pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
         float target = note_hz(standard[selected]);
-        Movement movement = controller_step(&controller, pitch, target, false, input == '!');
+        Movement movement = controller_step(&controller, pitch, target, false, controller.fault);
         (void)movement;
         // ADC is stopped before battery channel switching or display transfers.
         adc_select_input(BATTERY_CHANNEL); (void)adc_read();
         unsigned battery_raw = adc_read();
         // TODO: Convert raw battery ADC using confirmed divider, reference and chemistry.
-        printf("string=%u target=%.2f measured=%.2f valid=%d battery_raw=%u motor=DISABLED\n", 6-selected, target, pitch.hz, pitch.valid, battery_raw);
+        const char *capture_status = !SENSOR_VERIFIED ? "sensor_disabled" : captured ? "ok" : "timeout";
+        // Tagged CSV records are split into separate files by tools/capture_logs.py.
+        // Build ID comes from CI; local builders should supply their commit ID.
+        printf("D,%s,%u,%u,%u,%.3f,%.3f,%.4f,%d,", TUNAS_BUILD_ID, timestamp, frame, 6-selected, target, pitch.hz, pitch.confidence, pitch.valid);
+        if (pitch.valid && isfinite(cents_error(pitch.hz, target))) printf("%.3f", cents_error(pitch.hz, target));
+        printf(",%u,DISABLED,%d,%s\n", battery_raw, controller.fault, capture_status);
+        // Export only a fresh successful capture, never a stale or partial buffer.
+        // USB transfers happen after sampling stops; they change frame cadence,
+        // not the requested intra-buffer sample rate. Do not use USB arrival time
+        // as an ADC sample timestamp.
+        if (dump_samples && captured) {
+            for (unsigned index = 0; index < SAMPLE_COUNT; ++index) {
+                printf("R,%s,%u,%u,%u,%u,%u,%u,%u\n", TUNAS_BUILD_ID, timestamp, frame, 6-selected, SAMPLE_RATE, SAMPLE_COUNT, index, samples[index]);
+            }
+        }
         lcd_meter(pitch, target);
         // TODO: Replace fallback targets with SD/FAT file loading after SPI1 confirmation.
         sleep_ms(100);

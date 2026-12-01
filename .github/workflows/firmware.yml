@@ -10,6 +10,7 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      - run: python3 -m unittest discover -s tests -p "test_capture_logs.py"
   rp2350b:
     runs-on: ubuntu-latest
     steps:
@@ -21,7 +22,7 @@ jobs:
           ref: 2.2.0
           path: pico-sdk
           submodules: recursive
-      - run: cmake -S . -B build-rp2350 -DTUNAS_FIRMWARE=ON -DPICO_NO_PICOTOOL=OFF
+      - run: cmake -S . -B build-rp2350 -DTUNAS_FIRMWARE=ON -DPICO_NO_PICOTOOL=OFF -DTUNAS_BUILD_ID=${{ github.sha }}
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
       - run: cmake --build build-rp2350 --parallel 2

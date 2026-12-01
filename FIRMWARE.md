@@ -49,7 +49,10 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
 ## Current behavior and boundaries
 
 - USB serial accepts 6 through 1 for low E through high E; ! latches a stop fault.
-  Defaults to low E. Serial logs target/measured Hz, signal validity and raw battery.
+  Defaults to low E. Tagged CSV records include target/measured Hz, confidence,
+  signal validity, cents error, raw battery and capture/fault status. The `r`
+  command requests the next fresh ADC buffer. See [LOGGING.md](LOGGING.md) for
+  laptop capture commands and separate tuning/raw-sample CSV files.
 - Sensor capture is gated by SENSOR_VERIFIED=0. Confirm conditioning before
   enabling it. Hardware-paced 8 kHz ADC FIFO/DMA collects 2048 samples, with a
   500 ms capture timeout. Battery reads happen only after capture stops.
