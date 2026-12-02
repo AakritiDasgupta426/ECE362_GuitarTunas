@@ -59,6 +59,7 @@ int main(void) {
         for (unsigned received = 0; received < 32; ++received) {
             input = getchar_timeout_us(0);
             if (input == PICO_ERROR_TIMEOUT) break;
+            input = normalize_command(input);
             if (input >= '1' && input <= '6') selected = (unsigned)('6' - input);
             if (input == '!') { controller.fault = true; monitoring = false; }
             if (input == 's') { controller = (Controller){0}; monitoring = true; }

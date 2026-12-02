@@ -15,6 +15,11 @@ static void tone(float hz, float harmonic) {
     tone_amplitudes(hz, 400, harmonic);
 }
 int main(void) {
+    CHECK(normalize_command('S') == 's' && normalize_command('s') == 's');
+    CHECK(normalize_command('L') == 'l' && normalize_command('l') == 'l');
+    CHECK(normalize_command('R') == 'r' && normalize_command('r') == 'r');
+    CHECK(normalize_command('!') == '!' && normalize_command('6') == '6');
+    CHECK(normalize_command(-1) == -1 && normalize_command('x') == 'x');
     CHECK(fabsf(note_hz(69) - 440) < 0.001f);
     CHECK(isnan(note_hz(128)) && isnan(cents_error(0, 440)));
     CHECK(fabsf(cents_error(880, 440) - 1200) < 0.01f);

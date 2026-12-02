@@ -10,6 +10,9 @@ For the team testing the hardware, start with [TESTING_HANDOFF.md](TESTING_HANDO
   retries loading after card insertion/replacement. Files are opened read-only;
   the file and filesystem are closed/unmounted after each load. Do not swap
   cards while a load is in progress. No card-detect GPIO was supplied.
+  Each explicit load marks the medium uninitialized before mounting, so card
+  replacement between loads does not reuse the previous card's cached state.
+  Loads are synchronous; UI/command processing waits for the driver to return.
 - The whole file is limited to 4096 bytes. Missing card/filesystem, missing file,
   I/O/short-read/close errors, oversized files and invalid MIDI have distinct LCD
   messages. Targets change only after the entire operation succeeds. Startup
@@ -22,7 +25,8 @@ For the team testing the hardware, start with [TESTING_HANDOFF.md](TESTING_HANDO
   FLAT/SHARP/IN TUNE with cents, sensor disabled/timeout/no reliable signal,
   target source, SD status and stopped/monitoring state. The existing meter stays.
 - USB `1`-`6` selects string, `s` starts/resumes monitoring, `!` stops monitoring
-  and `r` requests raw samples. Starting monitoring never arms a servo.
+  and `r` requests raw samples. Uppercase `S`, `L` and `R` are also accepted.
+  Starting monitoring never arms a servo.
 - Optional active-low physical NEXT/START/STOP buttons use pull-ups and GPIO
   falling-edge interrupts with a 50 ms repeat guard. STOP wins simultaneous
   physical START/STOP. Assignments default to -1, so no unconfirmed pins are

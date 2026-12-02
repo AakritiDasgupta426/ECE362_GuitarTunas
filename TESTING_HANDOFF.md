@@ -75,8 +75,10 @@ header pin numbers. This mapping differs from the earlier custom PCB plan.
    bursts, timeout and a physical abort still require implementation/calibration
    off the guitar before closed-loop tuning can be tested.
 
-USB commands are lowercase: `1`-`6` select strings, `l` reloads SD, `s` resumes
-monitoring, `!` stops monitoring and `r` requests one fresh raw sample buffer.
+USB commands accept either case: `1`-`6` select strings, `l`/`L` reloads SD,
+`s`/`S` resumes monitoring, `!` stops monitoring and `r`/`R` requests one fresh
+raw sample buffer. SD loads are synchronous: display updates and command handling
+pause until the current load returns. Allow it to finish before sending more commands.
 `!` is not a replacement for a physical motor emergency stop.
 
 ## Save CSV logs on the laptop
