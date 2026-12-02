@@ -1,0 +1,4 @@
+build*/
+pico-sdk/
+logs/
+__pycache__/
