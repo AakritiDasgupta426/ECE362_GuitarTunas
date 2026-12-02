@@ -18,5 +18,5 @@ void ui_format(Screen *screen, unsigned string, unsigned note, Pitch pitch,
     snprintf(screen->lines[4], 29, "%s", sd_targets ? "TARGETS: SD CACHE" : "TARGETS: STANDARD");
     snprintf(screen->lines[5], 29, "%s", sd_status);
     snprintf(screen->lines[6], 29, "%s", stopped ? "STOPPED - MOTOR DISABLED" : "MONITOR - MOTOR DISABLED");
-    snprintf(screen->lines[7], 29, "1-6 STRING L SD S START ! STOP");
+    snprintf(screen->lines[7], 29, "1-6 STR L SD S GO ! STOP");
 }
