@@ -32,7 +32,8 @@ int main(void) {
     gpio_init(SERVO_PIN); gpio_set_dir(SERVO_PIN, GPIO_IN);
     // TODO: Add verified 50 Hz PWM burst driver, independent timeout and physical abort.
     lcd_init();
-    adc_init(); adc_gpio_init(PIEZO_PIN); adc_gpio_init(BATTERY_PIN);
+    adc_init(); adc_gpio_init(PIEZO_PIN);
+    if (BATTERY_CONNECTED) adc_gpio_init(BATTERY_PIN);
     adc_fifo_setup(true, true, 1, false, false);
     adc_set_clkdiv(48000000.0f / SAMPLE_RATE - 1);
     unsigned selected = 0;
@@ -56,15 +57,18 @@ int main(void) {
         Movement movement = controller_step(&controller, pitch, target, false, controller.fault);
         (void)movement;
         // ADC is stopped before battery channel switching or display transfers.
-        adc_select_input(BATTERY_CHANNEL); (void)adc_read();
-        unsigned battery_raw = adc_read();
+        int battery_raw = -1;
+        if (BATTERY_CONNECTED) {
+            adc_select_input(BATTERY_CHANNEL); (void)adc_read();
+            battery_raw = adc_read();
+        }
         // TODO: Convert raw battery ADC using confirmed divider, reference and chemistry.
         const char *capture_status = !SENSOR_VERIFIED ? "sensor_disabled" : captured ? "ok" : "timeout";
         // Tagged CSV records are split into separate files by tools/capture_logs.py.
         // Build ID comes from CI; local builders should supply their commit ID.
         printf("D,%s,%u,%u,%u,%.3f,%.3f,%.4f,%d,", TUNAS_BUILD_ID, timestamp, frame, 6-selected, target, pitch.hz, pitch.confidence, pitch.valid);
         if (pitch.valid && isfinite(cents_error(pitch.hz, target))) printf("%.3f", cents_error(pitch.hz, target));
-        printf(",%u,DISABLED,%d,%s\n", battery_raw, controller.fault, capture_status);
+        printf(",%d,DISABLED,%d,%s\n", battery_raw, controller.fault, capture_status);
         // Export only a fresh successful capture, never a stale or partial buffer.
         // USB transfers happen after sampling stops; they change frame cadence,
         // not the requested intra-buffer sample rate. Do not use USB arrival time
@@ -75,7 +79,7 @@ int main(void) {
             }
         }
         lcd_meter(pitch, target);
-        // TODO: Replace fallback targets with SD/FAT file loading after SPI1 confirmation.
+        // TODO: Replace fallback targets with SD/FAT file loading on SPI0.
         sleep_ms(100);
     }
 }

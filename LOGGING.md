@@ -61,6 +61,8 @@ empty cents error; they are not real guitar measurements. Only enable capture
 after checking the sensor bias/protection/filtering electrically and rebuilding.
 `timeout` means the ADC capture did not complete; that buffer is not exported.
 The motor column remains `DISABLED`; no servo driver is enabled by logging.
+The breadboard map leaves battery monitoring disabled (BATTERY_CONNECTED=0).
+The battery_adc value -1 means unavailable, not a physical ADC measurement.
 
 Use frame ID plus MCU timestamp to correlate both files. Index/sample-rate gives
 time within a buffer; USB arrival times are not ADC sampling times. The 8000 Hz

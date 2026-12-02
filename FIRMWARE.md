@@ -1,7 +1,8 @@
 # Initial RP2350B firmware
 
 Both original READMEs are preserved as historical planning documents. This file
-describes the new custom PCB baseline. No hardware has been assembled or tested.
+describes the latest RP2350B breadboard wiring. Firmware has not been validated
+on hardware.
 The repository review found only main, with README.md and README (1).md at
 41fea2a7b55c078bca6288d59cc373a8a8bf9695; no existing firmware or instructions.
 
@@ -9,11 +10,16 @@ The repository review found only main, with README.md and README (1).md at
 
 | Function | GPIO / peripheral |
 | --- | --- |
-| Servo | 0 / PWM, disconnected in this revision |
+| Servo | 45 / PWM10 B, disconnected from PWM in this revision |
 | Conditioned piezo | 40 / ADC0 |
-| Battery divider | 41 / ADC1 |
-| LCD | SPI0 SCK=2, MOSI=3, MISO=4, CS=5, RESET=6, D/C=7 |
-| Display SD socket | SPI1 GPIO8-11, exact signal roles unconfirmed |
+| Battery divider | Not supplied for breadboard; disabled (reserved GPIO41 / ADC1) |
+| LCD | SPI1 SCK=10, MOSI=11, CS=9, RESET=13, D/C=12; write-only, no MISO |
+| SD reader | SPI0 SCK=2, MOSI=3, MISO=0, CS=1; transport still TODO |
+
+This build targets the team's latest breadboard map, replacing the earlier PCB
+map. Do not flash it onto the earlier PCB wiring (servo GPIO0, LCD SPI0 GPIO2-7,
+SD SPI1 GPIO8-11). GPIO0 is now reserved for SD MISO. GPIO13 resets the LCD,
+not the MCU. LCD MISO is unnecessary because the driver only writes commands/pixels.
 
 These are GPIO numbers, not physical package pin numbers. RP2350B ADC0/1
 are GPIO40/41; using an RP2350A/Pico 2 board definition would be incorrect.
@@ -64,7 +70,7 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
   octave ambiguity, transients and timing accuracy still need validation.
 - Pure controller uses +/-5 cents, a 200-cent error gate and at most 20 decisions
   per session. Invalid armed readings/abort latch a fault. These provisional
-  values require validation. No motor commands are sent: GPIO0 stays an input.
+  values require validation. No motor commands are sent: GPIO45 stays an input.
   There is no runtime arm command. Servo pulse width alone cannot guarantee stop.
 - ILI9341 driver provides a portrait RGB565 meter: center white, in-tune green,
   otherwise red. Missing signal leaves only center. Text remains on USB serial;
@@ -74,7 +80,7 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
   skips bounded meta/SysEx payloads, supports channel running status, requires
   final end-of-track. Output is unchanged on errors. Format 1/2 and SMPTE are
   rejected. This is a tuning-file convention, not a general MIDI player.
-- SD/FAT transport is deliberately pending socket wiring confirmation. No card
+- The breadboard SD pin roles are supplied, but SD/FAT transport is not implemented. No card
   access is attempted; built-in standard tuning is clearly the current fallback.
   TODO: choose FAT library/license, implement file-size limit and missing/invalid
   card/file UI, pass loaded data to midi_targets, then integrate target selection.
@@ -83,10 +89,11 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
 
 - [ ] Verify RP2350B package, crystal frequency, flash part/capacity and boot setup.
 - [ ] Check LCD part number, SPI mode, supply, reset, gamma/power sequence,
-      orientation, backlight power/control and all six signal routes.
-- [ ] Confirm onboard display SD SPI1 RX/CS/SCK/TX roles, voltage and pull-ups.
+      orientation, backlight power/control and supplied SPI1/control routes.
+- [ ] Check SD reader SPI0 RX/CS/SCK/TX wiring, voltage and pull-ups.
 - [ ] Validate piezo bias/protection/anti-aliasing and safe ADC levels before capture.
-- [ ] Confirm battery divider/reference/chemistry before voltage or percentage UI.
+- [ ] Confirm battery connection/divider/reference/chemistry. BATTERY_CONNECTED=0
+      skips battery ADC initialization/reads and logs -1 (unavailable), not a voltage.
 - [ ] Validate ADC sample timing and pitch against a reference on all strings.
 - [ ] Confirm servo model, supply/common ground, neutral, direction, torque and
       coupling off the guitar first; implement bounded 50 Hz bursts with a timeout
