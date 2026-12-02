@@ -19,7 +19,11 @@
 #define SD_MOSI 3
 #define SD_MISO 0
 #define SD_SCK 2
-// TODO: Implement SD/FAT transport; these definitions alone do not read files.
+// Buttons must connect to ground when pressed; -1 leaves the GPIO unconfigured.
+// TODO: Confirm physical controls/pins before changing any of these assignments.
+#define SELECT_BUTTON_PIN -1
+#define START_BUTTON_PIN -1
+#define STOP_BUTTON_PIN -1
 #define SAMPLE_RATE 8000
 #define SAMPLE_COUNT 2048
 // TODO: Enable only after checking piezo bias, protection and anti-alias filter.

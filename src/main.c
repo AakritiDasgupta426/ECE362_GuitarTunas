@@ -1,6 +1,8 @@
 #include "board_config.h"
 #include "logic.h"
 #include "lcd.h"
+#include "storage.h"
+#include "controls.h"
 #include "pico/stdlib.h"
 #include "hardware/adc.h"
 #include "hardware/dma.h"
@@ -32,28 +34,46 @@ int main(void) {
     gpio_init(SERVO_PIN); gpio_set_dir(SERVO_PIN, GPIO_IN);
     // TODO: Add verified 50 Hz PWM burst driver, independent timeout and physical abort.
     lcd_init();
+    controls_init();
     adc_init(); adc_gpio_init(PIEZO_PIN);
     if (BATTERY_CONNECTED) adc_gpio_init(BATTERY_PIN);
     adc_fifo_setup(true, true, 1, false, false);
     adc_set_clkdiv(48000000.0f / SAMPLE_RATE - 1);
     unsigned selected = 0;
-    const uint8_t standard[] = {40, 45, 50, 55, 59, 64};
+    uint8_t targets[] = {40, 45, 50, 55, 59, 64};
+    // SD I/O is synchronous and occurs only while ADC capture and motor are stopped.
+    TargetStatus sd_status = storage_load_targets(targets);
+    bool sd_targets = sd_status == TARGETS_OK;
     Controller controller = {0};
     unsigned frame = 0;
+    bool monitoring = true;
     while (true) {
         bool dump_samples = false;
+        unsigned buttons = controls_take_events();
+        if (buttons & CONTROL_NEXT) selected = (selected + 1) % 6;
+        if (buttons & CONTROL_START) { controller = (Controller){0}; monitoring = true; }
+        // STOP takes priority over simultaneous START. It never arms a servo.
+        if (buttons & CONTROL_STOP) { controller.fault = true; monitoring = false; }
         int input;
-        while ((input = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+        // Bound input work so a noisy serial sender cannot starve the UI.
+        for (unsigned received = 0; received < 32; ++received) {
+            input = getchar_timeout_us(0);
+            if (input == PICO_ERROR_TIMEOUT) break;
             if (input >= '1' && input <= '6') selected = (unsigned)('6' - input);
-            if (input == '!') controller.fault = true;
+            if (input == '!') { controller.fault = true; monitoring = false; }
+            if (input == 's') { controller = (Controller){0}; monitoring = true; }
+            if (input == 'l') {
+                sd_status = storage_load_targets(targets);
+                if (sd_status == TARGETS_OK) sd_targets = true;
+            }
             if (input == 'r') dump_samples = true;
         }
         unsigned timestamp = to_ms_since_boot(get_absolute_time());
         ++frame;
         Pitch pitch = {0};
-        bool captured = SENSOR_VERIFIED && capture();
+        bool captured = SENSOR_VERIFIED && monitoring && capture();
         if (captured) pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
-        float target = note_hz(standard[selected]);
+        float target = note_hz(targets[selected]);
         Movement movement = controller_step(&controller, pitch, target, false, controller.fault);
         (void)movement;
         // ADC is stopped before battery channel switching or display transfers.
@@ -63,7 +83,7 @@ int main(void) {
             battery_raw = adc_read();
         }
         // TODO: Convert raw battery ADC using confirmed divider, reference and chemistry.
-        const char *capture_status = !SENSOR_VERIFIED ? "sensor_disabled" : captured ? "ok" : "timeout";
+        const char *capture_status = !monitoring ? "stopped" : !SENSOR_VERIFIED ? "sensor_disabled" : captured ? "ok" : "timeout";
         // Tagged CSV records are split into separate files by tools/capture_logs.py.
         // Build ID comes from CI; local builders should supply their commit ID.
         printf("D,%s,%u,%u,%u,%.3f,%.3f,%.4f,%d,", TUNAS_BUILD_ID, timestamp, frame, 6-selected, target, pitch.hz, pitch.confidence, pitch.valid);
@@ -79,7 +99,10 @@ int main(void) {
             }
         }
         lcd_meter(pitch, target);
-        // TODO: Replace fallback targets with SD/FAT file loading on SPI0.
+        Screen screen;
+        ui_format(&screen, 6-selected, targets[selected], pitch, SENSOR_VERIFIED,
+                  captured, !monitoring, sd_targets, storage_status_text(sd_status));
+        lcd_screen(&screen);
         sleep_ms(100);
     }
 }

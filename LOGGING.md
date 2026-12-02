@@ -83,8 +83,8 @@ divider, reference and battery chemistry have been confirmed.
 1. Check power, boot, USB diagnostics and display first, with motor disconnected.
 2. Verify conditioned ADC voltage; then enable sensor capture and compare each
    string with a reference tuner, collecting one session per string.
-3. Complete and test SD/FAT target loading; current targets are built-in standard
-   tuning, not SD contents.
+3. Test SD/FAT target loading with TUNING.MID; the LCD identifies SD CACHE versus
+   STANDARD fallback targets and explains file errors. USB l retries loading.
 4. Implement/calibrate bounded servo control off the guitar, including stop,
    direction, timeout and physical abort. Current firmware has no arm command.
 5. Only after those checks, test small closed-loop adjustments on one string and

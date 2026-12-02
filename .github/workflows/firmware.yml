@@ -28,9 +28,12 @@ jobs:
       - run: cmake --build build-rp2350 --parallel 2
       - name: Verify flash artifacts exist
         run: test -s build-rp2350/tunas.uf2 && test -s build-rp2350/tunas.elf
+      - name: Package dependency source and license notices
+        run: tar --exclude=.git -czf build-rp2350/sd-library-source.tar.gz -C build-rp2350/_deps/tunas_fatfs-src .
       - uses: actions/upload-artifact@v4
         with:
           name: tunas-unverified-rp2350b
           path: |
             build-rp2350/tunas.uf2
             build-rp2350/tunas.elf
+            build-rp2350/sd-library-source.tar.gz

@@ -1,5 +1,8 @@
 # Initial RP2350B firmware
 
+See [INTEGRATION.md](INTEGRATION.md) for SD file loading, LCD text/error screens,
+optional button configuration, third-party dependency and current test boundaries.
+
 Both original READMEs are preserved as historical planning documents. This file
 describes the latest RP2350B breadboard wiring. Firmware has not been validated
 on hardware.
@@ -14,7 +17,7 @@ The repository review found only main, with README.md and README (1).md at
 | Conditioned piezo | 40 / ADC0 |
 | Battery divider | Not supplied for breadboard; disabled (reserved GPIO41 / ADC1) |
 | LCD | SPI1 SCK=10, MOSI=11, CS=9, RESET=13, D/C=12; write-only, no MISO |
-| SD reader | SPI0 SCK=2, MOSI=3, MISO=0, CS=1; transport still TODO |
+| SD reader | SPI0 SCK=2, MOSI=3, MISO=0, CS=1; read-only TUNING.MID loading |
 
 This build targets the team's latest breadboard map, replacing the earlier PCB
 map. Do not flash it onto the earlier PCB wiring (servo GPIO0, LCD SPI0 GPIO2-7,
@@ -54,7 +57,8 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
 
 ## Current behavior and boundaries
 
-- USB serial accepts 6 through 1 for low E through high E; ! latches a stop fault.
+- USB serial accepts 6 through 1 for low E through high E; ! stops monitoring,
+  s resumes monitoring and l reloads SD targets. No command arms the motor.
   Defaults to low E. Tagged CSV records include target/measured Hz, confidence,
   signal validity, cents error, raw battery and capture/fault status. The `r`
   command requests the next fresh ADC buffer. See [LOGGING.md](LOGGING.md) for
@@ -72,18 +76,18 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
   per session. Invalid armed readings/abort latch a fault. These provisional
   values require validation. No motor commands are sent: GPIO45 stays an input.
   There is no runtime arm command. Servo pulse width alone cannot guarantee stop.
-- ILI9341 driver provides a portrait RGB565 meter: center white, in-tune green,
-  otherwise red. Missing signal leaves only center. Text remains on USB serial;
-  font rendering and richer LCD screens remain TODO. Initialization is provisional.
+- ILI9341 driver provides a portrait RGB565 meter plus text with target/measured
+  pitch, cents/status, SD file errors, target source and monitoring state.
+  Missing signal leaves only center. Electrical initialization remains provisional.
 - MIDI parser accepts SMF format 0, one PPQN track, exactly six positive-velocity
   note-on events (MIDI 36-76), in string 6-to-1 order; ignores timing and note-off,
   skips bounded meta/SysEx payloads, supports channel running status, requires
   final end-of-track. Output is unchanged on errors. Format 1/2 and SMPTE are
   rejected. This is a tuning-file convention, not a general MIDI player.
-- The breadboard SD pin roles are supplied, but SD/FAT transport is not implemented. No card
-  access is attempted; built-in standard tuning is clearly the current fallback.
-  TODO: choose FAT library/license, implement file-size limit and missing/invalid
-  card/file UI, pass loaded data to midi_targets, then integrate target selection.
+- SD/FAT reading now attempts TUNING.MID at boot or USB l. Startup failure keeps
+  built-in standard tuning; failed reload keeps the prior targets. The LCD labels
+  the target source and error. File size is capped at 4096 bytes; hardware card
+  access still needs testing. See INTEGRATION.md for file format and dependencies.
 
 ## Teammate review and bring-up checklist
 
@@ -100,7 +104,8 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
       independent of UI/ADC, settling and fresh readings, and physical emergency stop.
 - [ ] Choose physical string-select/start/abort inputs; the reset button is not
       assigned an invented GPIO. USB serial is a bring-up aid only.
-- [ ] Complete SD/FAT integration and LCD text/errors before runtime demo.
+- [x] Implement SD/FAT target loading and LCD text/errors with host tests.
+- [ ] Validate actual SD access, LCD rendering and optional buttons on hardware.
 - [ ] Verify all fault paths, motor stop, session reset and maximum total movement
       before allowing automatic tuning on a guitar. Keep motor disabled until then.
 - [ ] Confirm course approval for two SPI objectives with TA.

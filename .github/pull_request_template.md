@@ -17,7 +17,8 @@ Adds a custom-board baseline with ADC FIFO/DMA capture, autocorrelation pitch es
 - [ ] Confirm battery divider/reference/chemistry; breadboard monitoring is disabled (-1 in CSV) until connection is confirmed.
 - [ ] Calibrate servo neutral/direction/torque off instrument; implement bounded PWM bursts, independent timeout, settling and physical emergency stop before enabling motion. GPIO45 remains disconnected from PWM.
 - [ ] Agree physical string/start/abort controls and MIDI format-0 six-note convention.
-- [ ] Complete LCD text/error screens and integrated SD target selection.
+- [x] Implement LCD text/error screens and read-only SD target loading.
+- [ ] Test actual LCD rendering, SD access and button behavior on the board.
 - [ ] Confirm course peripheral objectives with TA.
 - [ ] Owner installs/authorizes CodeRabbit GitHub App if wanted; YAML alone does not enable service. No app installed by this change.
 
