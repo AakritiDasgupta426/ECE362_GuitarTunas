@@ -1,5 +1,7 @@
 # SD targets, status screens and controls
 
+For the team testing the hardware, start with [TESTING_HANDOFF.md](TESTING_HANDOFF.md).
+
 ## Implemented in this branch
 
 - Latest breadboard pins: LCD SPI1 GPIO9-13, SD SPI0 GPIO0-3,

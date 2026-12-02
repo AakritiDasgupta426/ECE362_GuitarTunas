@@ -1,5 +1,7 @@
 ## Initial RP2350B firmware
 
+**Before hardware testing, please read [TESTING_HANDOFF.md](https://github.com/AakritiDasgupta426/ECE362_GuitarTunas/blob/feature/breadboard-pin-map/TESTING_HANDOFF.md) for setup, current limitations, test order and logs to save for review.**
+
 Adds a custom-board baseline with ADC FIFO/DMA capture, autocorrelation pitch estimation, MIDI tuning-file parsing, bounded pure tuning decisions, an ILI9341 meter, USB diagnostics, host tests and CI. Existing planning READMEs are preserved; see FIRMWARE.md for current behavior and limits.
 
 ## Validation
