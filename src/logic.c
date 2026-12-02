@@ -1,6 +1,15 @@
 #include "logic.h"
 #include <math.h>
 
+int normalize_command(int input) {
+    switch (input) {
+        case 'S': return 's';
+        case 'L': return 'l';
+        case 'R': return 'r';
+        default: return input;
+    }
+}
+
 float note_hz(unsigned note) {
     return note <= 127 ? 440.0f * exp2f(((float)note - 69.0f) / 12.0f) : NAN;
 }

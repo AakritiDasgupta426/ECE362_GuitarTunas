@@ -61,6 +61,8 @@ empty cents error; they are not real guitar measurements. Only enable capture
 after checking the sensor bias/protection/filtering electrically and rebuilding.
 `timeout` means the ADC capture did not complete; that buffer is not exported.
 The motor column remains `DISABLED`; no servo driver is enabled by logging.
+The breadboard map leaves battery monitoring disabled (BATTERY_CONNECTED=0).
+The battery_adc value -1 means unavailable, not a physical ADC measurement.
 
 Use frame ID plus MCU timestamp to correlate both files. Index/sample-rate gives
 time within a buffer; USB arrival times are not ADC sampling times. The 8000 Hz
@@ -81,8 +83,8 @@ divider, reference and battery chemistry have been confirmed.
 1. Check power, boot, USB diagnostics and display first, with motor disconnected.
 2. Verify conditioned ADC voltage; then enable sensor capture and compare each
    string with a reference tuner, collecting one session per string.
-3. Complete and test SD/FAT target loading; current targets are built-in standard
-   tuning, not SD contents.
+3. Test SD/FAT target loading with TUNING.MID; the LCD identifies SD CACHE versus
+   STANDARD fallback targets and explains file errors. USB l retries loading.
 4. Implement/calibrate bounded servo control off the guitar, including stop,
    direction, timeout and physical abort. Current firmware has no arm command.
 5. Only after those checks, test small closed-loop adjustments on one string and

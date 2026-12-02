@@ -6,6 +6,7 @@ typedef struct { float hz; float confidence; bool valid; } Pitch;
 typedef enum { STOP, TIGHTEN, LOOSEN } Movement;
 typedef struct { unsigned steps; bool fault; } Controller;
 float note_hz(unsigned note);
+int normalize_command(int input);
 float cents_error(float measured, float target);
 Pitch estimate_pitch(const uint16_t *samples, size_t count, float rate);
 // One decision per fresh, stationary capture. Caller must stop after each burst.
