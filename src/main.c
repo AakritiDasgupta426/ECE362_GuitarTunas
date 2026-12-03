@@ -3,6 +3,7 @@
 #include "lcd.h"
 #include "storage.h"
 #include "controls.h"
+#include "servo.h"
 #include "pico/stdlib.h"
 #include "hardware/adc.h"
 #include "hardware/dma.h"
@@ -30,9 +31,7 @@ static bool capture(void) {
 }
 int main(void) {
     stdio_init_all();
-    // Keep PWM disconnected: even a nominal neutral may move an uncalibrated servo.
-    gpio_init(SERVO_PIN); gpio_set_dir(SERVO_PIN, GPIO_IN);
-    // TODO: Add verified 50 Hz PWM burst driver, independent timeout and physical abort.
+    servo_init();
     lcd_init();
     controls_init();
     adc_init(); adc_gpio_init(PIEZO_PIN);
@@ -41,7 +40,6 @@ int main(void) {
     adc_set_clkdiv(48000000.0f / SAMPLE_RATE - 1);
     unsigned selected = 0;
     uint8_t targets[] = {40, 45, 50, 55, 59, 64};
-    // SD I/O is synchronous and occurs only while ADC capture and motor are stopped.
     TargetStatus sd_status = storage_load_targets(targets);
     bool sd_targets = sd_status == TARGETS_OK;
     Controller controller = {0};
@@ -52,10 +50,8 @@ int main(void) {
         unsigned buttons = controls_take_events();
         if (buttons & CONTROL_NEXT) selected = (selected + 1) % 6;
         if (buttons & CONTROL_START) { controller = (Controller){0}; monitoring = true; }
-        // STOP takes priority over simultaneous START. It never arms a servo.
         if (buttons & CONTROL_STOP) { controller.fault = true; monitoring = false; }
         int input;
-        // Bound input work so a noisy serial sender cannot starve the UI.
         for (unsigned received = 0; received < 32; ++received) {
             input = getchar_timeout_us(0);
             if (input == PICO_ERROR_TIMEOUT) break;
@@ -75,25 +71,19 @@ int main(void) {
         bool captured = SENSOR_VERIFIED && monitoring && capture();
         if (captured) pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
         float target = note_hz(targets[selected]);
-        Movement movement = controller_step(&controller, pitch, target, false, controller.fault);
-        (void)movement;
-        // ADC is stopped before battery channel switching or display transfers.
+        bool armed = SENSOR_VERIFIED && monitoring;
+        Movement movement = controller_step(&controller, pitch, target, armed, controller.fault);
+        if (movement != STOP) servo_command(movement, 300);
+        servo_update();
         int battery_raw = -1;
         if (BATTERY_CONNECTED) {
             adc_select_input(BATTERY_CHANNEL); (void)adc_read();
             battery_raw = adc_read();
         }
-        // TODO: Convert raw battery ADC using confirmed divider, reference and chemistry.
         const char *capture_status = !monitoring ? "stopped" : !SENSOR_VERIFIED ? "sensor_disabled" : captured ? "ok" : "timeout";
-        // Tagged CSV records are split into separate files by tools/capture_logs.py.
-        // Build ID comes from CI; local builders should supply their commit ID.
         printf("D,%s,%u,%u,%u,%.3f,%.3f,%.4f,%d,", TUNAS_BUILD_ID, timestamp, frame, 6-selected, target, pitch.hz, pitch.confidence, pitch.valid);
         if (pitch.valid && isfinite(cents_error(pitch.hz, target))) printf("%.3f", cents_error(pitch.hz, target));
-        printf(",%d,DISABLED,%d,%s\n", battery_raw, controller.fault, capture_status);
-        // Export only a fresh successful capture, never a stale or partial buffer.
-        // USB transfers happen after sampling stops; they change frame cadence,
-        // not the requested intra-buffer sample rate. Do not use USB arrival time
-        // as an ADC sample timestamp.
+        printf(",%d,%s,%d,%s\n", battery_raw, armed ? "ARMED" : "DISABLED", controller.fault, capture_status);
         if (dump_samples && captured) {
             for (unsigned index = 0; index < SAMPLE_COUNT; ++index) {
                 printf("R,%s,%u,%u,%u,%u,%u,%u,%u\n", TUNAS_BUILD_ID, timestamp, frame, 6-selected, SAMPLE_RATE, SAMPLE_COUNT, index, samples[index]);

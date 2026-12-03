@@ -5,7 +5,6 @@
 #define PICO_RP2350A 0
 #define PICO_STACK_SIZE 0x1000
 #define PICO_XOSC_STARTUP_DELAY_MULTIPLIER 64
-// TODO: Confirm crystal, flash model, capacity and boot settings with schematic.
-#define PICO_FLASH_SIZE_BYTES (2 * 1024 * 1024)
+#define PICO_FLASH_SIZE_BYTES (16 * 1024 * 1024)
 #define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1
 #endif

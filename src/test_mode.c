@@ -1,0 +1,229 @@
+#include "test_mode.h"
+#include "board_config.h"
+#include "servo.h"
+#include "lcd.h"
+#include "storage.h"
+#include "pico/stdlib.h"
+#include "hardware/adc.h"
+#include "hardware/dma.h"
+#include <stdio.h>
+#include <math.h>
+
+static uint16_t samples[SAMPLE_COUNT];
+
+static bool capture_samples(void) {
+    adc_run(false); adc_fifo_drain(); adc_select_input(PIEZO_CHANNEL);
+    int channel = dma_claim_unused_channel(true);
+    dma_channel_config config = dma_channel_get_default_config(channel);
+    channel_config_set_transfer_data_size(&config, DMA_SIZE_16);
+    channel_config_set_read_increment(&config, false);
+    channel_config_set_write_increment(&config, true);
+    channel_config_set_dreq(&config, DREQ_ADC);
+    dma_channel_configure(channel, &config, samples, &adc_hw->fifo, SAMPLE_COUNT, true);
+    adc_run(true);
+    absolute_time_t deadline = make_timeout_time_ms(500);
+    while (dma_channel_is_busy(channel) && !time_reached(deadline)) tight_loop_contents();
+    bool complete = !dma_channel_is_busy(channel);
+    adc_run(false);
+    if (!complete) dma_channel_abort(channel);
+    dma_channel_unclaim(channel); adc_fifo_drain();
+    return complete;
+}
+
+void test_init(void) {
+    stdio_init_all();
+    sleep_ms(1000);
+    printf("\n=== GUITAR TUNAS TEST MODE ===\n");
+    printf("Commands:\n");
+    printf("  t - Test ADC (pluck string)\n");
+    printf("  s - Servo test (CW/CCW/STOP)\n");
+    printf("  l - LCD test (draw patterns)\n");
+    printf("  d - SD card test (load MIDI)\n");
+    printf("  f - Full integration test\n");
+    printf("  h - Show this help\n\n");
+}
+
+static void test_adc(void) {
+    printf("\n--- ADC TEST ---\n");
+    printf("Setting up ADC on GPIO 40 (8 kHz, 2048 samples)...\n");
+    adc_init();
+    adc_gpio_init(PIEZO_PIN);
+    adc_fifo_setup(true, true, 1, false, false);
+    adc_set_clkdiv(48000000.0f / SAMPLE_RATE - 1);
+
+    printf("Ready. Pluck the string and press any key to capture...\n");
+    getchar();
+
+    if (!capture_samples()) {
+        printf("ERROR: ADC timeout!\n");
+        return;
+    }
+
+    printf("Captured! Analyzing...\n");
+    Pitch pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
+
+    if (!pitch.valid) {
+        printf("No valid pitch detected. Check:\n");
+        printf("  - Piezo is connected and plucked\n");
+        printf("  - Signal amplitude is strong\n");
+        printf("  - ADC input is 0-3.3V\n");
+        return;
+    }
+
+    printf("✓ PITCH DETECTED\n");
+    printf("  Frequency: %.2f Hz\n", pitch.hz);
+    printf("  Confidence: %.3f (need >= 0.85)\n", pitch.confidence);
+
+    uint8_t note = (uint8_t)(12 * log2f(pitch.hz / 440.0f) + 69);
+    printf("  Closest MIDI note: %u\n", note);
+}
+
+static void test_servo(void) {
+    printf("\n--- SERVO TEST ---\n");
+    printf("Initializing PWM on GPIO 45 (50 Hz)...\n");
+    servo_init();
+
+    printf("Testing servo commands (each 500ms):\n");
+
+    printf("  STOP (1500 µs)...");
+    fflush(stdout);
+    servo_command(STOP, 500);
+    sleep_ms(600);
+    printf(" done\n");
+
+    printf("  TIGHTEN (1300 µs - CW)...");
+    fflush(stdout);
+    servo_command(TIGHTEN, 500);
+    sleep_ms(600);
+    printf(" done\n");
+
+    printf("  LOOSEN (1700 µs - CCW)...");
+    fflush(stdout);
+    servo_command(LOOSEN, 500);
+    sleep_ms(600);
+    printf(" done\n");
+
+    printf("  STOP (verify)...");
+    fflush(stdout);
+    servo_command(STOP, 500);
+    sleep_ms(600);
+    printf(" done\n");
+
+    printf("✓ Check oscilloscope/multimeter on GPIO 45:\n");
+    printf("  - Should see ~50 Hz (20 ms period)\n");
+    printf("  - Pulse width: 1300-1700 µs\n");
+    printf("  - Should return to STOP after each command\n");
+}
+
+static void test_lcd(void) {
+    printf("\n--- LCD TEST ---\n");
+    printf("Initializing SPI1 (LCD on GPIO 10,11,9,12,13)...\n");
+    lcd_init();
+
+    printf("Drawing test patterns...\n");
+
+    Screen test_screen = {0};
+    snprintf(test_screen.lines[0], sizeof(test_screen.lines[0]), "LCD TEST");
+    snprintf(test_screen.lines[1], sizeof(test_screen.lines[1]), "String: 1 (E4)");
+    snprintf(test_screen.lines[2], sizeof(test_screen.lines[2]), "Target: 329.63 Hz");
+    snprintf(test_screen.lines[3], sizeof(test_screen.lines[3]), "Measured: ---");
+    snprintf(test_screen.lines[4], sizeof(test_screen.lines[4]), "Status: TEST");
+
+    lcd_screen(&test_screen);
+    printf("✓ LCD should display test text\n");
+    printf("  Check: contrast, colors, text visible\n");
+}
+
+static void test_sd(void) {
+    printf("\n--- SD CARD TEST ---\n");
+    printf("Initializing SPI0 (SD on GPIO 2,3,0,1)...\n");
+
+    uint8_t targets[6] = {0};
+    TargetStatus status = storage_load_targets(targets);
+
+    if (status == TARGETS_OK) {
+        printf("✓ SD card loaded! Target notes:\n");
+        const char *notes[] = {"E2", "A2", "D3", "G3", "B3", "E4"};
+        for (int i = 0; i < 6; i++) {
+            float hz = note_hz(targets[i]);
+            printf("  String %d (%s): MIDI %u = %.2f Hz\n", 6-i, notes[i], targets[i], hz);
+        }
+    } else {
+        printf("✗ SD ERROR: ");
+        printf("%s\n", storage_status_text(status));
+    }
+}
+
+static void test_full(void) {
+    printf("\n--- FULL INTEGRATION TEST ---\n");
+    printf("Initialize all hardware...\n");
+
+    servo_init();
+    lcd_init();
+    adc_init();
+    adc_gpio_init(PIEZO_PIN);
+    adc_fifo_setup(true, true, 1, false, false);
+    adc_set_clkdiv(48000000.0f / SAMPLE_RATE - 1);
+
+    uint8_t targets[6] = {0};
+    storage_load_targets(targets);
+
+    printf("Ready for full test. Commands:\n");
+    printf("  p - Pluck and measure\n");
+    printf("  t - Tighten servo\n");
+    printf("  l - Loosen servo\n");
+    printf("  x - Exit\n\n");
+
+    while (true) {
+        int cmd = getchar();
+        if (cmd == 'x') break;
+
+        if (cmd == 'p') {
+            printf("Capturing pitch...\n");
+            if (capture_samples()) {
+                Pitch pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
+                if (pitch.valid) {
+                    printf("  Measured: %.2f Hz (confidence: %.3f)\n", pitch.hz, pitch.confidence);
+                    float target = note_hz(targets[0]);
+                    float error = cents_error(pitch.hz, target);
+                    printf("  Target: %.2f Hz\n", target);
+                    printf("  Error: %.1f cents ", error);
+                    if (fabsf(error) <= 5) printf("[IN TUNE]\n");
+                    else if (error < 0) printf("[FLAT]\n");
+                    else printf("[SHARP]\n");
+                } else {
+                    printf("  ERROR: Invalid pitch\n");
+                }
+            } else {
+                printf("  ERROR: ADC timeout\n");
+            }
+        }
+
+        if (cmd == 't') {
+            printf("Servo: TIGHTEN (300ms)...\n");
+            servo_command(TIGHTEN, 300);
+            sleep_ms(400);
+            servo_update();
+            printf("  Done\n");
+        }
+
+        if (cmd == 'l') {
+            printf("Servo: LOOSEN (300ms)...\n");
+            servo_command(LOOSEN, 300);
+            sleep_ms(400);
+            servo_update();
+            printf("  Done\n");
+        }
+    }
+}
+
+void test_loop(TestMode mode) {
+    switch (mode) {
+        case TEST_ADC:  test_adc(); break;
+        case TEST_SERVO: test_servo(); break;
+        case TEST_LCD: test_lcd(); break;
+        case TEST_SD: test_sd(); break;
+        case TEST_FULL: test_full(); break;
+        default: printf("Invalid test mode\n");
+    }
+}
