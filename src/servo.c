@@ -14,14 +14,11 @@
 static volatile ServoState servo_state = {0};
 static alarm_id_t stop_alarm = 0;
 
-// Idle output: no pulses on GPIO45, same state as after servo_init().
 static void output_off(void) {
     pwm_set_chan_level(pwm_gpio_to_slice_num(SERVO_PIN), pwm_gpio_to_channel(SERVO_PIN), 0);
     servo_state.active = false;
 }
 
-// Runs from the hardware timer interrupt, so it fires even while the main
-// loop is blocked in capture, pitch estimation, SD or display work.
 static int64_t burst_expired(alarm_id_t id, void *user_data) {
     (void)id; (void)user_data;
     output_off();
@@ -34,7 +31,6 @@ void servo_init(void) {
     uint slice = pwm_gpio_to_slice_num(SERVO_PIN);
 
     pwm_config config = pwm_get_default_config();
-    // One PWM tick per microsecond regardless of the system clock.
     pwm_config_set_clkdiv(&config, (float)clock_get_hz(clk_sys) / PWM_TICK_HZ);
     pwm_config_set_wrap(&config, PWM_WRAP);
     pwm_init(slice, &config, true);
@@ -50,7 +46,6 @@ void servo_command(Movement movement, uint32_t burst_duration_ms) {
         restore_interrupts(irq_state);
         return;
     }
-    // An active burst keeps its original deadline; repeated requests cannot extend it.
     if (servo_state.active) {
         restore_interrupts(irq_state);
         return;
@@ -66,7 +61,6 @@ void servo_command(Movement movement, uint32_t burst_duration_ms) {
     restore_interrupts(irq_state);
 }
 
-// Backstop for the timer interrupt: also enforces the deadline when called.
 void servo_update(void) {
     if (!servo_state.active) return;
     uint32_t elapsed = to_ms_since_boot(get_absolute_time()) - servo_state.burst_start_ms;
