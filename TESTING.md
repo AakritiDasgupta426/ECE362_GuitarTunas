@@ -156,9 +156,11 @@ After each component test passes, mark it:
 
 ## Switching Back to Production Firmware
 
-Once all tests pass:
+Once all tests pass, and the fault-path, motor-stop, session-reset and
+maximum-total-movement checks have also passed (keep the servo off the guitar
+until they do):
 
-1. Update `board_config.h`:
+1. Confirm `board_config.h`:
    ```c
    #define SENSOR_VERIFIED 1    // Enable automatic tuning
    ```
@@ -170,7 +172,8 @@ Once all tests pass:
 
 3. Flash `tunas.uf2` (not tunas_test.uf2)
 
-4. The device now tunes automatically when you:
+4. Do not attach the servo to the guitar until every safety check above has
+   passed. The device then tunes automatically when you:
    - Select a string (1-6 on serial)
    - Pluck it
    - Let the servo adjust until "IN TUNE"

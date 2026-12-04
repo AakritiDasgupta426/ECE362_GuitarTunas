@@ -16,8 +16,8 @@ The current defaults deliberately limit initial bring-up:
 
 | Feature | Current behavior |
 | --- | --- |
-| Piezo capture | `SENSOR_VERIFIED=0`; disabled until electrical checks and rebuild |
-| Servo | PWM output disconnected on GPIO45; no command arms it |
+| Piezo capture | `SENSOR_VERIFIED=1`; runs whenever monitoring is on, so confirm electrical conditioning first |
+| Servo | PWM on GPIO45; 300 ms bursts while monitoring, ended by a timer interrupt; keep off the guitar until bench-tested |
 | START | Resumes monitoring only; does not turn a tuning peg |
 | Physical buttons | Pins are -1/unassigned; use USB commands initially |
 | Battery | Sampling disabled; CSV `battery_adc=-1` means unavailable |
@@ -68,8 +68,8 @@ header pin numbers. This mapping differs from the earlier custom PCB plan.
    cards only between loads. Allow a load to finish before retrying.
 5. **Check the sensor electrically.** Verify piezo conditioning, bias/protection
    and safe ADC levels with appropriate measurements before enabling capture.
-   Then set `SENSOR_VERIFIED=1`, rebuild and reflash. Record that configuration
-   change along with the commit ID. Pluck one string at a time and compare with
+   Confirm `SENSOR_VERIFIED=1`, rebuild and reflash. Record that configuration
+   with the commit ID. Pluck one string at a time and compare with
    a reference tuner. Save one logging session per string.
 6. **Stop here for motor testing.** Servo neutral/direction/torque, bounded
    bursts, timeout and a physical abort still require implementation/calibration

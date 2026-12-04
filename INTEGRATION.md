@@ -80,7 +80,8 @@ connection/active level and desired behavior. Do not select pins used by LCD,
 SD, ADC, servo, USB, crystal, flash or existing board peripherals. Update
 SELECT_BUTTON_PIN/START_BUTTON_PIN/STOP_BUTTON_PIN only after that review.
 
-Sensor capture remains gated by SENSOR_VERIFIED=0, battery reads remain disabled,
-and servo output remains disconnected. Validate piezo conditioning, supply and
-servo stop/direction/limits before their respective hardware tests. Real SD,
+SENSOR_VERIFIED is currently 1, so capture runs whenever monitoring is on.
+Battery reads remain disabled. Validate piezo conditioning (bias, protection and
+anti-alias filter), supply and servo stop/direction/limits before relying on
+them; the servo is driven whenever monitoring is on. Real SD,
 LCD and button tests remain unchecked until run on the board.

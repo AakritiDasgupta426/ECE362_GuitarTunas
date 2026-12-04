@@ -73,7 +73,7 @@ int main(void) {
         float target = note_hz(targets[selected]);
         bool armed = SENSOR_VERIFIED && monitoring;
         Movement movement = controller_step(&controller, pitch, target, armed, controller.fault);
-        if (movement != STOP) servo_command(movement, 300);
+        servo_command(movement, 300);
         servo_update();
         int battery_raw = -1;
         if (BATTERY_CONNECTED) {

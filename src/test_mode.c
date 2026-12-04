@@ -44,6 +44,18 @@ void test_init(void) {
     printf("  h - Show this help\n\n");
 }
 
+// lcd_screen caches the previous frame, so the panel must be cleared only once.
+static void lcd_ensure_init(void) {
+    static bool ready = false;
+    if (!ready) { lcd_init(); ready = true; }
+}
+
+// Waits while servicing servo burst expiry.
+static void servo_wait_ms(uint32_t ms) {
+    absolute_time_t end = make_timeout_time_ms(ms);
+    while (!time_reached(end)) { servo_update(); sleep_ms(5); }
+}
+
 static void test_adc(void) {
     printf("\n--- ADC TEST ---\n");
     printf("Setting up ADC on GPIO 40 (8 kHz, 2048 samples)...\n");
@@ -90,7 +102,7 @@ static void test_adc(void) {
     printf("  Frequency: %.2f Hz\n", pitch.hz);
     printf("  Confidence: %.3f (need >= 0.6)\n", pitch.confidence);
 
-    uint8_t note = (uint8_t)(12 * log2f(pitch.hz / 440.0f) + 69);
+    uint8_t note = (uint8_t)lroundf(12 * log2f(pitch.hz / 440.0f) + 69);
     printf("  Closest MIDI note: %u\n", note);
 }
 
@@ -99,42 +111,31 @@ static void test_servo(void) {
     printf("Initializing PWM on GPIO 45 (50 Hz)...\n");
     servo_init();
 
-    printf("Testing servo commands (each 500ms):\n");
+    printf("Testing servo bursts (each 500ms, then idle):\n");
 
-    printf("  STOP (1500 µs)...");
-    fflush(stdout);
-    servo_command(STOP, 500);
-    sleep_ms(600);
-    printf(" done\n");
-
-    printf("  TIGHTEN (1300 µs - CW)...");
+    printf("  TIGHTEN (1300 us - CW)...");
     fflush(stdout);
     servo_command(TIGHTEN, 500);
-    sleep_ms(600);
+    servo_wait_ms(700);
     printf(" done\n");
 
-    printf("  LOOSEN (1700 µs - CCW)...");
+    printf("  LOOSEN (1700 us - CCW)...");
     fflush(stdout);
     servo_command(LOOSEN, 500);
-    sleep_ms(600);
+    servo_wait_ms(700);
     printf(" done\n");
 
-    printf("  STOP (verify)...");
-    fflush(stdout);
-    servo_command(STOP, 500);
-    sleep_ms(600);
-    printf(" done\n");
-
+    servo_command(STOP, 0);
     printf("✓ Check oscilloscope/multimeter on GPIO 45:\n");
     printf("  - Should see ~50 Hz (20 ms period)\n");
-    printf("  - Pulse width: 1300-1700 µs\n");
-    printf("  - Should return to STOP after each command\n");
+    printf("  - Pulse width: 1300 us (tighten), then 1700 us (loosen)\n");
+    printf("  - Pulses stop after each 500 ms burst, with a 200 ms idle gap before reversing\n");
 }
 
 static void test_lcd(void) {
     printf("\n--- LCD TEST ---\n");
     printf("Initializing SPI1 (LCD on GPIO 10,11,9,12,13)...\n");
-    lcd_init();
+    lcd_ensure_init();
 
     printf("Drawing test patterns...\n");
 
@@ -176,14 +177,17 @@ static void test_full(void) {
     printf("Initialize all hardware...\n");
 
     servo_init();
-    lcd_init();
+    lcd_ensure_init();
     adc_init();
     adc_gpio_init(PIEZO_PIN);
     adc_fifo_setup(true, true, 1, false, false);
     adc_set_clkdiv(48000000.0f / SAMPLE_RATE - 1);
 
-    uint8_t targets[6] = {0};
-    storage_load_targets(targets);
+    uint8_t targets[6] = {40, 45, 50, 55, 59, 64};
+    TargetStatus target_status = storage_load_targets(targets);
+    bool targets_loaded = target_status == TARGETS_OK;
+    if (targets_loaded) printf("Targets loaded from SD.\n");
+    else printf("SD load failed (%s); using standard tuning defaults.\n", storage_status_text(target_status));
 
     printf("Ready for full test. Commands:\n");
     printf("  p - Pluck and measure\n");
@@ -193,7 +197,7 @@ static void test_full(void) {
 
     while (true) {
         int cmd = getchar();
-        if (cmd == 'x') break;
+        if (cmd == 'x') { servo_command(STOP, 0); break; }
 
         if (cmd == 'p') {
             printf("Capturing pitch...\n");
@@ -203,7 +207,7 @@ static void test_full(void) {
                     printf("  Measured: %.2f Hz (confidence: %.3f)\n", pitch.hz, pitch.confidence);
                     float target = note_hz(targets[0]);
                     float error = cents_error(pitch.hz, target);
-                    printf("  Target: %.2f Hz\n", target);
+                    printf("  Target: %.2f Hz (%s)\n", target, targets_loaded ? "SD file" : "default tuning");
                     printf("  Error: %.1f cents ", error);
                     if (fabsf(error) <= 5) printf("[IN TUNE]\n");
                     else if (error < 0) printf("[FLAT]\n");
@@ -219,16 +223,14 @@ static void test_full(void) {
         if (cmd == 't') {
             printf("Servo: TIGHTEN (300ms)...\n");
             servo_command(TIGHTEN, 300);
-            sleep_ms(400);
-            servo_update();
+            servo_wait_ms(400);
             printf("  Done\n");
         }
 
         if (cmd == 'l') {
             printf("Servo: LOOSEN (300ms)...\n");
             servo_command(LOOSEN, 300);
-            sleep_ms(400);
-            servo_update();
+            servo_wait_ms(400);
             printf("  Done\n");
         }
     }
