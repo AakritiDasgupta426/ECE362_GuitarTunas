@@ -1,6 +1,0 @@
-# Installation of the CodeRabbit GitHub App is a separate owner action.
-language: en-US
-reviews:
-  auto_review:
-    enabled: true
-    drafts: true

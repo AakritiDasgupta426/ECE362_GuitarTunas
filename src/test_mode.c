@@ -10,6 +10,7 @@
 #include <math.h>
 
 static uint16_t samples[SAMPLE_COUNT];
+static float last_measured_hz = 0;
 
 static bool capture_samples(void) {
     adc_run(false); adc_fifo_drain(); adc_select_input(PIEZO_CHANNEL);
@@ -63,6 +64,20 @@ static void test_adc(void) {
     Pitch pitch = estimate_pitch(samples, SAMPLE_COUNT, SAMPLE_RATE);
 
     if (!pitch.valid) {
+        uint16_t lo = 4095, hi = 0;
+        float mean = 0, energy = 0;
+        for (int i = 0; i < SAMPLE_COUNT; ++i) {
+            if (samples[i] < lo) lo = samples[i];
+            if (samples[i] > hi) hi = samples[i];
+            mean += samples[i];
+        }
+        mean /= SAMPLE_COUNT;
+        for (int i = 0; i < SAMPLE_COUNT; ++i) energy += (samples[i] - mean) * (samples[i] - mean);
+        float rms = sqrtf(energy / SAMPLE_COUNT);
+        printf("Diagnostics: min=%u max=%u mean=%.1f rms=%.1f counts\n", lo, hi, mean, rms);
+        if (lo < 8 || hi > 4087) printf("  -> REJECTED: clipping at ADC rail (needs DC bias ~1.65V, lower gain)\n");
+        else if (rms < 5.0f) printf("  -> REJECTED: signal too weak (rms < 5 counts)\n");
+        else printf("  -> Signal OK but autocorrelation confidence < 0.6 (noisy/decayed/harmonic-rich)\n");
         printf("No valid pitch detected. Check:\n");
         printf("  - Piezo is connected and plucked\n");
         printf("  - Signal amplitude is strong\n");
@@ -70,9 +85,10 @@ static void test_adc(void) {
         return;
     }
 
+    last_measured_hz = pitch.hz;
     printf("✓ PITCH DETECTED\n");
     printf("  Frequency: %.2f Hz\n", pitch.hz);
-    printf("  Confidence: %.3f (need >= 0.85)\n", pitch.confidence);
+    printf("  Confidence: %.3f (need >= 0.6)\n", pitch.confidence);
 
     uint8_t note = (uint8_t)(12 * log2f(pitch.hz / 440.0f) + 69);
     printf("  Closest MIDI note: %u\n", note);
@@ -124,10 +140,11 @@ static void test_lcd(void) {
 
     Screen test_screen = {0};
     snprintf(test_screen.lines[0], sizeof(test_screen.lines[0]), "LCD TEST");
-    snprintf(test_screen.lines[1], sizeof(test_screen.lines[1]), "String: 1 (E4)");
-    snprintf(test_screen.lines[2], sizeof(test_screen.lines[2]), "Target: 329.63 Hz");
-    snprintf(test_screen.lines[3], sizeof(test_screen.lines[3]), "Measured: ---");
-    snprintf(test_screen.lines[4], sizeof(test_screen.lines[4]), "Status: TEST");
+    snprintf(test_screen.lines[1], sizeof(test_screen.lines[1]), "STRING: 1 E4");
+    snprintf(test_screen.lines[2], sizeof(test_screen.lines[2]), "TARGET: 329.63 HZ");
+    if (last_measured_hz > 0) snprintf(test_screen.lines[3], sizeof(test_screen.lines[3]), "MEASURED: %.2f HZ", last_measured_hz);
+    else snprintf(test_screen.lines[3], sizeof(test_screen.lines[3]), "MEASURED: ---");
+    snprintf(test_screen.lines[4], sizeof(test_screen.lines[4]), "STATUS: TEST");
 
     lcd_screen(&test_screen);
     printf("✓ LCD should display test text\n");

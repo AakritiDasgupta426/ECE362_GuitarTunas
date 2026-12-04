@@ -104,20 +104,8 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
       independent of UI/ADC, settling and fresh readings, and physical emergency stop.
 - [ ] Choose physical string-select/start/abort inputs; the reset button is not
       assigned an invented GPIO. USB serial is a bring-up aid only.
-- [x] Implement SD/FAT target loading and LCD text/errors with host tests.
+- [x] Implement SD/FAT target loading and LCD text/errors.
 - [ ] Validate actual SD access, LCD rendering and optional buttons on hardware.
 - [ ] Verify all fault paths, motor stop, session reset and maximum total movement
       before allowing automatic tuning on a guitar. Keep motor disabled until then.
 - [ ] Confirm course approval for two SPI objectives with TA.
-
-## CodeRabbit
-
-C/C++ changes can be reviewed through CodeRabbit's GitHub pull-request integration.
-The repository owner must install/authorize the [GitHub App](https://github.com/apps/coderabbitai)
-for this repository; adding YAML does not install it. No app was installed here.
-The included configuration requests draft reviews. See
-[review configuration](https://docs.coderabbit.ai/reference/configuration) and
-[trigger troubleshooting](https://kb.coderabbit.ai/articles/1442026547-troubleshoot-why-coderabbit-reviews-might-not-trigger).
-After installation, use `@coderabbitai review` if an automatic review does not start.
-Check applicable plan/public-repository limits in the owner's account. Treat AI
-feedback as supplementary to teammate and electrical review.

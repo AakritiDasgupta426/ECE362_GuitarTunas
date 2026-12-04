@@ -22,7 +22,6 @@ Adds a custom-board baseline with ADC FIFO/DMA capture, autocorrelation pitch es
 - [x] Implement LCD text/error screens and read-only SD target loading.
 - [ ] Test actual LCD rendering, SD access and button behavior on the board.
 - [ ] Confirm course peripheral objectives with TA.
-- [ ] Owner installs/authorizes CodeRabbit GitHub App if wanted; YAML alone does not enable service. No app installed by this change.
 
 Review implementation and assumptions before merging. Hardware validation and
 remaining bring-up tasks continue in follow-up PRs.
