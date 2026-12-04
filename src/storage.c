@@ -9,9 +9,6 @@ TargetStatus storage_load_targets(uint8_t notes[6]) {
     if (!sd_init_driver()) return TARGETS_INIT_ERROR;
     sd_card_t *card = sd_get_by_num(0);
     if (!card) return TARGETS_INIT_ERROR;
-    // Unmounting FatFs does not reset the driver's cached medium state. Each
-    // explicit load must initialize the currently inserted card from scratch.
-    // This runs single-threaded with no open files or concurrent SD access.
     card->state.m_Status |= STA_NOINIT;
     if (f_mount(&filesystem, "0:", 1) != FR_OK) {
         f_mount(NULL, "0:", 0);
