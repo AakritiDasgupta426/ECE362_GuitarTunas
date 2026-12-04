@@ -31,7 +31,7 @@ Pitch estimate_pitch(const uint16_t *samples, size_t count, float rate) {
         energy += value * value;
     }
     // TODO: Validate amplitude/confidence thresholds with conditioned piezo recordings.
-    if (energy / count < 100.0f) return result;
+    if (energy / count < 25.0f) return result;
     unsigned first = (unsigned)(rate / 400.0f), last = (unsigned)(rate / 65.0f);
     if (last + 2 >= count / 2) return result;
     float correlations[740] = {0};
@@ -53,7 +53,7 @@ Pitch estimate_pitch(const uint16_t *samples, size_t count, float rate) {
     float best_peak = 0;
     for (unsigned lag = first; lag <= last; ++lag) {
         float peak = correlations[lag];
-        if (peak < 0.85f || peak <= correlations[lag - 1] || peak < correlations[lag + 1]) continue;
+        if (peak < 0.6f || peak <= correlations[lag - 1] || peak < correlations[lag + 1]) continue;
         float denominator = correlations[lag - 1] - 2 * peak + correlations[lag + 1];
         float offset = denominator != 0 ? 0.5f * (correlations[lag - 1] - correlations[lag + 1]) / denominator : 0;
         float height = peak - 0.25f * (correlations[lag - 1] - correlations[lag + 1]) * offset;
@@ -61,7 +61,7 @@ Pitch estimate_pitch(const uint16_t *samples, size_t count, float rate) {
     }
     for (unsigned lag = first; lag <= last; ++lag) {
         float peak = correlations[lag];
-        if (peak < 0.85f || peak <= correlations[lag - 1] || peak < correlations[lag + 1]) continue;
+        if (peak < 0.6f || peak <= correlations[lag - 1] || peak < correlations[lag + 1]) continue;
         float denominator = correlations[lag - 1] - 2 * peak + correlations[lag + 1];
         float offset = denominator != 0 ? 0.5f * (correlations[lag - 1] - correlations[lag + 1]) / denominator : 0;
         float height = peak - 0.25f * (correlations[lag - 1] - correlations[lag + 1]) * offset;

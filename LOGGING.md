@@ -55,10 +55,10 @@ their platform's USB serial port path instead of `py` and COM5.
 | sensor_samples.csv | Firmware ID, frame timestamp/ID, string, requested ADC sample rate, expected sample count, sample index and raw ADC value |
 
 Both files have CSV headers. The sample file remains header-only when samples
-are not requested or capture is disabled/fails. With the current default
-`SENSOR_VERIFIED=0`, tuning rows report `sensor_disabled`, invalid pitch and an
-empty cents error; they are not real guitar measurements. Only enable capture
-after checking the sensor bias/protection/filtering electrically and rebuilding.
+are not requested or capture is disabled/fails. If
+`SENSOR_VERIFIED` is set to 0, tuning rows report `sensor_disabled`, invalid pitch and an
+empty cents error; they are not real guitar measurements. With it set to 1,
+confirm the sensor bias/protection/filtering electrically before trusting rows.
 `timeout` means the ADC capture did not complete; that buffer is not exported.
 The motor column remains `DISABLED`; no servo driver is enabled by logging.
 The breadboard map leaves battery monitoring disabled (BATTERY_CONNECTED=0).

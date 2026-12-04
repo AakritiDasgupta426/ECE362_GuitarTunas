@@ -13,7 +13,7 @@ The repository review found only main, with README.md and README (1).md at
 
 | Function | GPIO / peripheral |
 | --- | --- |
-| Servo | 45 / PWM10 B, disconnected from PWM in this revision |
+| Servo | 45 / PWM10 B, driven by the PWM output initialized in servo_init() |
 | Conditioned piezo | 40 / ADC0 |
 | Battery divider | Not supplied for breadboard; disabled (reserved GPIO41 / ADC1) |
 | LCD | SPI1 SCK=10, MOSI=11, CS=9, RESET=13, D/C=12; write-only, no MISO |
@@ -63,8 +63,9 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
   signal validity, cents error, raw battery and capture/fault status. The `r`
   command requests the next fresh ADC buffer. See [LOGGING.md](LOGGING.md) for
   laptop capture commands and separate tuning/raw-sample CSV files.
-- Sensor capture is gated by SENSOR_VERIFIED=0. Confirm conditioning before
-  enabling it. Hardware-paced 8 kHz ADC FIFO/DMA collects 2048 samples, with a
+- SENSOR_VERIFIED is currently 1, so capture runs whenever monitoring is on
+  (monitoring starts at boot). Confirm piezo bias, protection and the anti-alias
+  filter before relying on readings. Hardware-paced 8 kHz ADC FIFO/DMA collects 2048 samples, with a
   500 ms capture timeout. Battery reads happen only after capture stops.
 - Normalized autocorrelation subtracts DC and compares interpolated period
   peaks in 65-400 Hz. It selects the earliest strong peak within 0.005 of the
@@ -74,8 +75,10 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
   octave ambiguity, transients and timing accuracy still need validation.
 - Pure controller uses +/-5 cents, a 200-cent error gate and at most 20 decisions
   per session. Invalid armed readings/abort latch a fault. These provisional
-  values require validation. No motor commands are sent: GPIO45 stays an input.
-  There is no runtime arm command. Servo pulse width alone cannot guarantee stop.
+  values require validation. While monitoring, out-of-tune readings command
+  300 ms servo bursts on GPIO45. A timer interrupt ends each burst and a repeated
+  request cannot extend an active one; STOP, abort and faults cancel it. There is
+  no separate arm command, so keep the servo off the guitar until bench-tested.
 - ILI9341 driver provides a portrait RGB565 meter plus text with target/measured
   pitch, cents/status, SD file errors, target source and monitoring state.
   Missing signal leaves only center. Electrical initialization remains provisional.
@@ -104,20 +107,8 @@ RP2350B target. Neither passing job demonstrates electrical or tuning behavior.
       independent of UI/ADC, settling and fresh readings, and physical emergency stop.
 - [ ] Choose physical string-select/start/abort inputs; the reset button is not
       assigned an invented GPIO. USB serial is a bring-up aid only.
-- [x] Implement SD/FAT target loading and LCD text/errors with host tests.
+- [x] Implement SD/FAT target loading and LCD text/errors.
 - [ ] Validate actual SD access, LCD rendering and optional buttons on hardware.
 - [ ] Verify all fault paths, motor stop, session reset and maximum total movement
       before allowing automatic tuning on a guitar. Keep motor disabled until then.
 - [ ] Confirm course approval for two SPI objectives with TA.
-
-## CodeRabbit
-
-C/C++ changes can be reviewed through CodeRabbit's GitHub pull-request integration.
-The repository owner must install/authorize the [GitHub App](https://github.com/apps/coderabbitai)
-for this repository; adding YAML does not install it. No app was installed here.
-The included configuration requests draft reviews. See
-[review configuration](https://docs.coderabbit.ai/reference/configuration) and
-[trigger troubleshooting](https://kb.coderabbit.ai/articles/1442026547-troubleshoot-why-coderabbit-reviews-might-not-trigger).
-After installation, use `@coderabbitai review` if an automatic review does not start.
-Check applicable plan/public-repository limits in the owner's account. Treat AI
-feedback as supplementary to teammate and electrical review.

@@ -54,9 +54,7 @@ Its Apache-2.0 license, bundled FatFs license and other upstream notices remain
 in the dependency source. The CI artifact includes the dependency source archive
 so licenses/notices accompany distributed firmware. Host tests do not fetch it.
 
-The host storage test replaces FatFs and SD hardware calls with fakes, testing
-success, cleanup and unchanged targets on each failure. It does not demonstrate
-actual card access or the upstream filesystem implementation. UI tests verify
+SD loading is not covered by host tests and needs hardware testing. UI tests verify
 the status strings/target source and pitch states, not LCD electrical behavior.
 Firmware CI compiles against the actual dependency and checks ELF/UF2 output.
 
@@ -82,7 +80,8 @@ connection/active level and desired behavior. Do not select pins used by LCD,
 SD, ADC, servo, USB, crystal, flash or existing board peripherals. Update
 SELECT_BUTTON_PIN/START_BUTTON_PIN/STOP_BUTTON_PIN only after that review.
 
-Sensor capture remains gated by SENSOR_VERIFIED=0, battery reads remain disabled,
-and servo output remains disconnected. Validate piezo conditioning, supply and
-servo stop/direction/limits before their respective hardware tests. Real SD,
+SENSOR_VERIFIED is currently 1, so capture runs whenever monitoring is on.
+Battery reads remain disabled. Validate piezo conditioning (bias, protection and
+anti-alias filter), supply and servo stop/direction/limits before relying on
+them; the servo is driven whenever monitoring is on. Real SD,
 LCD and button tests remain unchecked until run on the board.
