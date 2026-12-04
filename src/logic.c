@@ -46,10 +46,7 @@ Pitch estimate_pitch(const uint16_t *samples, size_t count, float rate) {
         }
         correlations[lag] = cross / sqrtf(left * right + 1.0f);
     }
-    // A dominant harmonic can create an early peak before the true period.
-    // Compare interpolated peak heights so integer-lag rounding does not decide
-    // between a period and its multiples. Prefer the earliest near-best peak
-    // to keep a pure tone from being reported at a lower octave.
+    
     float best_peak = 0;
     for (unsigned lag = first; lag <= last; ++lag) {
         float peak = correlations[lag];
@@ -65,7 +62,6 @@ Pitch estimate_pitch(const uint16_t *samples, size_t count, float rate) {
         float denominator = correlations[lag - 1] - 2 * peak + correlations[lag + 1];
         float offset = denominator != 0 ? 0.5f * (correlations[lag - 1] - correlations[lag + 1]) / denominator : 0;
         float height = peak - 0.25f * (correlations[lag - 1] - correlations[lag + 1]) * offset;
-        // TODO: Validate this peak-height margin against real piezo recordings.
         if (height < best_peak - 0.005f) continue;
         result = (Pitch){rate / (lag + offset), peak, true};
         return result;
