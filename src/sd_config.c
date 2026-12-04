@@ -8,7 +8,6 @@ static spi_t sd_spi = {
     .sck_gpio = SD_SCK,
     .mosi_gpio = SD_MOSI,
     .miso_gpio = SD_MISO,
-    // Conservative transfer speed for breadboard wires; initialization is slower.
     .baud_rate = 1000000
 };
 static sd_spi_if_t interface = {.spi = &sd_spi, .ss_gpio = SD_CS};
